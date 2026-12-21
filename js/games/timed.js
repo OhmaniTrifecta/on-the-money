@@ -1,5 +1,5 @@
 // Timed and skill games: Clock Game, Range Game, Cliff Hangers
-import { h, money, dollars, itemCard, accuracy, clamp, sleep } from '../lib.js';
+import { h, money, dollars, itemCard, accuracy, clamp, sleep, noFreeNine } from '../lib.js';
 import { sfx } from '../audio.js';
 import { keypad, countdown, bigButton } from '../ui.js';
 
@@ -9,13 +9,15 @@ export const clockGame = {
   type: 'Timed',
   icon: '⏱️',
   blurb: '30 seconds to name the exact price of two prizes.',
+  goal: 'Name both prices before the 30 seconds run out',
+  flairInfo: 'First guess within 10% of the price: 5 points per prize',
   rules: [
     'You have 30 seconds to guess the exact price of two prizes, in whole dollars.',
     'After each guess you hear HIGHER or LOWER.',
     'Hit both prices before the clock runs out and you win.',
   ],
   play(ctx) {
-    const items = ctx.pool.pick({ store: 'bestbuy', min: 20, max: 600, count: 2, spread: 0.1 });
+    const items = ctx.pool.pick({ store: 'bestbuy', min: 20, max: 600, count: 2, spread: 0.1, filter: noFreeNine });
     let idx = 0;
     let found = 0;
     let firstClose = 0;
@@ -94,82 +96,98 @@ export const clockGame = {
 export const rangeGame = {
   id: 'range-game',
   name: 'Range Game',
-  type: 'Timed',
+  type: 'Skill',
   icon: '🌡️',
-  blurb: 'Stop the $150 window over the real price.',
+  blurb: 'Set a small price window over the real price.',
+  goal: 'Real price inside your window',
+  flairInfo: 'Price lands in the middle 30% of your window',
   rules: [
-    'A $150 window slides up a $600 price scale.',
-    'Press STOP when you think the prize price is inside the window.',
-    'If the price lands inside, you win. The closer to the middle, the more points.',
+    'The scale shows a price range. Your window is about 5% of the price, rounded to the nearest $10 or $100.',
+    'Drag the window on the scale, or nudge it with the arrows, to where you think the price is.',
+    'Lock it in. If the price is inside, you win. The closer to the middle, the more points.',
   ],
   play(ctx) {
-    const item = ctx.pool.one({ store: 'bestbuy', min: 120, max: 1600 });
+    const item = ctx.pool.one({ store: 'bestbuy', min: 60, max: 5000 });
     const price = item.price;
-    const SPAN = 600;
-    const WIN = 150;
-    const offset = ctx.rng.int(60, 540);
-    const low = Math.max(0, Math.round((price - offset) / 10) * 10);
-    const high = low + SPAN;
-    let pos = 0; // window bottom offset in dollars from low
-    let raf = 0;
-    let stopped = false;
-    const speed = 62; // dollars per second
+    // Window size comes from the middle of the scale (not the exact price),
+    // so it doesn't give the answer away.
+    const mid = price * (0.82 + ctx.rng.next() * 0.36);
+    const unit = mid >= 2000 ? 100 : 10;
+    const WIN = Math.max(unit, Math.round((mid * 0.05) / unit) * unit);
+    const span = Math.max(WIN * 10, Math.round((mid * 0.9) / (unit * 5)) * unit * 5);
+    let low = Math.max(0, Math.round((mid - span / 2) / unit) * unit);
+    if (price < low + WIN) low = Math.max(0, Math.floor((price - WIN) / unit) * unit);
+    if (price > low + span - WIN) low = Math.ceil((price - span + WIN) / unit) * unit;
+    const high = low + span;
+    let bottom = Math.round((span / 2 - WIN / 2) / unit) * unit; // window bottom, dollars above `low`
+    let locked = false;
 
-    const scale = h('div', { class: 'range-scale' });
-
-    const windowEl = h('div', { class: 'range-window', style: { height: (WIN / SPAN) * 100 + '%' } },
-      h('span', { class: 'range-window-text' }));
-    const marker = h('div', { class: 'range-marker', style: { bottom: ((price - low) / SPAN) * 100 + '%' } }, h('span', {}, money(price)));
+    const windowEl = h('div', { class: 'range-window', style: { height: (WIN / span) * 100 + '%' } });
+    const marker = h('div', { class: 'range-marker', style: { bottom: ((price - low) / span) * 100 + '%' } }, h('span', {}, money(price)));
     const track = h('div', { class: 'range-track' }, windowEl, marker);
-    for (let i = 0; i <= 6; i++) {
-      track.append(h('div', { class: 'range-label', style: { bottom: (i / 6) * 100 + '%' } }, dollars(low + i * 100)));
+    for (let i = 0; i <= 5; i++) {
+      track.append(h('div', { class: 'range-label', style: { bottom: (i / 5) * 100 + '%' } }, dollars(low + (span * i) / 5)));
     }
-    scale.append(track);
-    const stopBtn = bigButton('STOP', () => stop(), 'btn-red btn-huge');
+    const readout = h('div', { class: 'range-readout' });
+    const sizeNote = h('div', { class: 'range-size' }, `Window size: ${dollars(WIN)}`);
+    const draw = () => {
+      windowEl.style.bottom = (bottom / span) * 100 + '%';
+      readout.textContent = `${dollars(low + bottom)} – ${dollars(low + bottom + WIN)}`;
+    };
+    const setBottom = (v) => {
+      bottom = Math.max(0, Math.min(span - WIN, Math.round(v / unit) * unit));
+      draw();
+    };
+    // drag anywhere on the track to move the window's center there
+    const fromPointer = (e) => {
+      const r = track.getBoundingClientRect();
+      const frac = 1 - (e.clientY - r.top) / r.height;
+      setBottom(frac * span - WIN / 2);
+    };
+    let dragging = false;
+    track.addEventListener('pointerdown', (e) => { if (locked) return; dragging = true; track.setPointerCapture(e.pointerId); fromPointer(e); sfx.tick(); });
+    track.addEventListener('pointermove', (e) => { if (dragging && !locked) fromPointer(e); });
+    track.addEventListener('pointerup', () => { dragging = false; });
+    const nudge = (dir) => { if (!locked) { setBottom(bottom + dir * unit); sfx.tick(); } };
+    const lockBtn = bigButton('Lock it in', () => lock(), 'btn-gold btn-huge');
     ctx.stage.append(
       h('div', { class: 'range-layout' },
-        h('div', { class: 'range-item' }, itemCard(item, { size: 'large' })),
-        scale),
-      h('div', { class: 'center' }, stopBtn)
+        h('div', { class: 'range-item' },
+          itemCard(item, { size: 'medium' }),
+          h('div', { class: 'range-panel' },
+            h('small', {}, 'Your window'),
+            readout,
+            sizeNote,
+            h('div', { class: 'nudge-row' },
+              h('button', { type: 'button', class: 'nudge', 'aria-label': `Move window down ${dollars(unit)}`, onclick: () => nudge(-1) }, '▼'),
+              h('button', { type: 'button', class: 'nudge', 'aria-label': `Move window up ${dollars(unit)}`, onclick: () => nudge(1) }, '▲')),
+            h('small', {}, `Arrows move ${dollars(unit)}`))),
+        h('div', { class: 'range-scale' }, track)),
+      h('p', { class: 'prompt' }, 'Drag the window on the scale to where you think the price is'),
+      h('div', { class: 'center' }, lockBtn)
     );
-
-    const draw = () => {
-      windowEl.style.bottom = (pos / SPAN) * 100 + '%';
-      windowEl.firstChild.textContent = `${dollars(low + pos)} – ${dollars(low + pos + WIN)}`;
-    };
-    let last = performance.now();
-    const loop = (t) => {
-      if (stopped) return;
-      pos = Math.min(SPAN - WIN, pos + ((t - last) / 1000) * speed);
-      last = t;
-      draw();
-      if (pos >= SPAN - WIN) return stop();
-      raf = requestAnimationFrame(loop);
-    };
-    ctx.later(() => { last = performance.now(); raf = requestAnimationFrame(loop); }, 700);
-    ctx.cleanup(() => { stopped = true; cancelAnimationFrame(raf); });
     draw();
 
-    function stop() {
-      if (stopped) return;
-      stopped = true;
-      cancelAnimationFrame(raf);
-      stopBtn.disabled = true;
-      const lo = low + pos;
+    function lock() {
+      if (locked) return;
+      locked = true;
+      lockBtn.disabled = true;
+      const lo = low + bottom;
       const hi = lo + WIN;
       const won = price >= lo && price <= hi;
       const center = lo + WIN / 2;
       const dist = Math.abs(center - price);
       marker.classList.add('show');
+      windowEl.classList.add(won ? 'hit' : 'miss');
       won ? sfx.good() : sfx.buzzer();
       ctx.later(() =>
         ctx.done({
           won,
-          skill: won ? 0.5 + 0.5 * clamp(1 - dist / (WIN / 2)) : 0.4 * clamp(1 - (dist - WIN / 2) / 200),
-          flair: dist <= 12 ? 1 : dist <= 30 ? 0.5 : 0,
-          line: won ? `${money(price)} was inside your range!` : `The price was ${money(price)}, outside your range.`,
+          skill: won ? 0.5 + 0.5 * clamp(1 - dist / (WIN / 2)) : 0.4 * clamp(1 - (dist - WIN / 2) / (span * 0.25)),
+          flair: won && dist <= WIN * 0.15 ? 1 : 0,
+          line: won ? `${money(price)} was inside your ${dollars(lo)}–${dollars(hi)} window!` : `The price was ${money(price)}, outside your ${dollars(lo)}–${dollars(hi)} window.`,
           reveal: [{ item, text: money(price) }],
-        }), 1600);
+        }), 1700);
     }
   },
 };
@@ -180,6 +198,8 @@ export const cliffHangers = {
   type: 'Timed',
   icon: '🏔️',
   blurb: 'Don’t let the climber fall off the mountain.',
+  goal: 'Use 25 steps or fewer',
+  flairInfo: 'Exact guesses: about 3 points each',
   rules: [
     'Guess the price of three small prizes, in whole dollars.',
     'The climber moves up one step for every dollar you are off.',

@@ -1,10 +1,29 @@
 // Chance and board games: Plinko, Punch a Bunch
-import { h, money, dollars, itemCard, clamp, sleep } from '../lib.js';
+import { h, money, dollars, itemCard, clamp, sleep, fakePrice } from '../lib.js';
 import { sfx } from '../audio.js';
 import { bigButton, confetti } from '../ui.js';
 
 // ---------- Plinko ----------
 const SLOTS = [100, 500, 1000, 0, 10000, 0, 1000, 500, 100];
+
+// Board geometry (canvas units)
+const W = 360, H = 450, COLS = 9, COL_W = W / COLS, ROWS = 12, TOP_Y = 58, ROW_H = 26;
+const SLOT_TOP = TOP_Y + ROWS * ROW_H - 4;
+const CHIP_R = 10, PEG_R = 3.5, FLOOR = H - 8;
+const GRAVITY = 1500;      // px/s²
+const TIME_SCALE = 0.75;   // play the drop at 75% speed
+const PEG_BOUNCE = 0.45, WALL_BOUNCE = 0.4;
+
+function buildPegs() {
+  const pegs = [];
+  for (let r = 0; r < ROWS; r++) {
+    const y = TOP_Y + r * ROW_H;
+    if (r % 2 === 0) for (let c = 1; c < COLS; c++) pegs.push({ x: c * COL_W, y });
+    else for (let c = 0; c < COLS; c++) pegs.push({ x: c * COL_W + COL_W / 2, y });
+  }
+  return pegs;
+}
+const PEGS = buildPegs();
 
 export const plinko = {
   id: 'plinko',
@@ -12,10 +31,12 @@ export const plinko = {
   type: 'Chance',
   icon: '🪙',
   blurb: 'Price small prizes to earn chips, then drop them down the board.',
+  goal: 'Win $1,000 or more in the slots',
+  flairInfo: 'Big winnings: $1,000 per point, so $10,000 or more is full flair',
   rules: [
-    'Four small prizes show the first digit of their price. Pick the right second digit to earn a chip.',
-    'You get one free chip, so you can earn up to 5.',
-    'Drop your chips down the peg board into cash slots. Win $1,000 or more to win the game.',
+    'Four small prizes, each with two possible prices. Pick the real one to earn a chip.',
+    'You start with one free chip, so you can have up to 5.',
+    'Aim anywhere along the top and drop. The chip bounces off the pegs into a cash slot.',
   ],
   play(ctx) {
     const items = ctx.pool.pick({ min: 10, max: 99.99, count: 4, distinct: true, distinctBy: 0 });
@@ -37,28 +58,29 @@ export const plinko = {
     function pricePhase() {
       area.innerHTML = '';
       const it = items[idx];
-      const p = String(Math.floor(it.price));
-      const real = +p[1];
-      let decoy;
-      do { decoy = ctx.rng.int(0, 9); } while (decoy === real);
-      const opts = ctx.rng.shuffle([real, decoy]);
+      const whole = Math.floor(it.price);
+      const tens = Math.floor(whole / 10);
+      let dt;
+      do { dt = tens + ctx.rng.pick([-2, -1, 1, 2]); } while (dt < 1 || dt > 9);
+      const decoy = Math.round((dt * 10 + (whole % 10) + (it.price - whole)) * 100) / 100;
+      const opts = ctx.rng.shuffle([it.price, decoy]);
       let locked = false;
-      const btns = opts.map((d) =>
-        h('button', { type: 'button', class: 'price-choice', onclick: () => pick(d) }, `$${p[0]}${d}`)
+      const btns = opts.map((p) =>
+        h('button', { type: 'button', class: 'price-choice', onclick: () => pick(p) }, money(p))
       );
       area.append(
         h('div', { class: 'mini-progress center' }, `Prize ${idx + 1} of 4`),
         h('div', { class: 'solo-card' }, itemCard(it, { size: 'medium' })),
-        h('p', { class: 'prompt' }, 'Which is the real price (whole dollars)?'),
+        h('p', { class: 'prompt' }, 'Which is the real price?'),
         h('div', { class: 'choice-row' }, btns)
       );
-      async function pick(d) {
+      async function pick(p) {
         if (locked) return;
         locked = true;
-        const ok = d === real;
+        const ok = p === it.price;
         btns.forEach((b, i) => {
-          if (opts[i] === real) b.classList.add('is-correct');
-          else if (opts[i] === d) b.classList.add('is-wrong');
+          if (opts[i] === it.price) b.classList.add('is-correct');
+          else if (opts[i] === p) b.classList.add('is-wrong');
         });
         if (ok) { correct++; chips++; renderChips(); sfx.good(); } else sfx.bad();
         await sleep(1100);
@@ -70,47 +92,30 @@ export const plinko = {
 
     function dropPhase() {
       area.innerHTML = '';
-      const W = 360, H = 420;
-      const cols = 9;
-      const rows = 12;
-      const colW = W / cols;
-      const topY = 50, rowH = (H - 120) / rows;
-      const slotTop = topY + rows * rowH + 10;
       const canvas = h('canvas', { class: 'plinko-canvas', width: W * 2, height: H * 2 });
       const g = canvas.getContext('2d');
       g.scale(2, 2);
-      let aim = 4;
+      let aimX = W / 2;
+      let chip = null; // { x, y, vx, vy }
       let dropping = false;
-      let chipPos = null; // {x,y}
-      const results = [];
+      let raf = 0;
       const total = h('div', { class: 'plinko-total' }, `Winnings: ${dollars(0)}`);
       const dropBtn = bigButton('Drop chip', () => drop(), 'btn-gold');
-      const xOf = (c) => colW * (c + 0.5);
+      ctx.cleanup(() => cancelAnimationFrame(raf));
 
       function draw() {
         g.clearRect(0, 0, W, H);
-        // board
         const grad = g.createLinearGradient(0, 0, 0, H);
         grad.addColorStop(0, '#1c1048');
         grad.addColorStop(1, '#2a1660');
         g.fillStyle = grad;
         g.beginPath(); g.roundRect(0, 0, W, H, 16); g.fill();
-        // pegs
-        g.fillStyle = '#ffe9a8';
-        for (let r = 0; r < rows; r++) {
-          const off = r % 2 === 0 ? 0 : colW / 2;
-          for (let c = 0; c <= cols; c++) {
-            const x = c * colW + off;
-            if (x < 6 || x > W - 6) continue;
-            g.beginPath(); g.arc(x, topY + r * rowH + rowH / 2, 3.2, 0, Math.PI * 2); g.fill();
-          }
-        }
         // slots
         SLOTS.forEach((v, i) => {
           g.fillStyle = v === 10000 ? '#ffd23f' : v === 0 ? '#3b2a6e' : i % 2 ? '#ff3864' : '#2de2e6';
-          g.beginPath(); g.roundRect(i * colW + 2, slotTop, colW - 4, H - slotTop - 6, 6); g.fill();
+          g.beginPath(); g.roundRect(i * COL_W + 3, SLOT_TOP + 6, COL_W - 6, FLOOR - SLOT_TOP - 4, 6); g.fill();
           g.save();
-          g.translate(i * colW + colW / 2, slotTop + (H - slotTop) / 2);
+          g.translate(i * COL_W + COL_W / 2, SLOT_TOP + (FLOOR - SLOT_TOP) / 2 + 4);
           g.rotate(-Math.PI / 2);
           g.fillStyle = v === 0 ? '#bfb3ff' : '#1a0b3d';
           g.font = '800 13px Nunito, sans-serif';
@@ -118,71 +123,140 @@ export const plinko = {
           g.fillText(v === 0 ? '$0' : dollars(v), 0, 0);
           g.restore();
         });
-        // aim chip
+        // dividers
+        g.fillStyle = '#ffe9a8';
+        for (let i = 1; i < COLS; i++) g.fillRect(i * COL_W - 1.5, SLOT_TOP, 3, FLOOR - SLOT_TOP);
+        // pegs
+        for (const p of PEGS) { g.beginPath(); g.arc(p.x, p.y, PEG_R, 0, Math.PI * 2); g.fill(); }
+        // aim guide + chip
         if (!dropping && chips > 0) {
-          drawChip(xOf(aim), 22, true);
+          g.strokeStyle = 'rgba(255,255,255,0.25)'; g.setLineDash([4, 6]);
+          g.beginPath(); g.moveTo(aimX, 34); g.lineTo(aimX, TOP_Y - 8); g.stroke(); g.setLineDash([]);
+          drawChip(aimX, 22);
         }
-        if (chipPos) drawChip(chipPos.x, chipPos.y);
+        if (chip) drawChip(chip.x, chip.y);
       }
-      function drawChip(x, y, ghost) {
+      function drawChip(x, y) {
         g.save();
-        g.globalAlpha = ghost ? 0.9 : 1;
         g.fillStyle = '#e6e6f0';
-        g.beginPath(); g.arc(x, y, 12, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(x, y, CHIP_R, 0, Math.PI * 2); g.fill();
         g.strokeStyle = '#ff3864'; g.lineWidth = 3; g.stroke();
         g.fillStyle = '#ff3864'; g.font = '900 11px Nunito, sans-serif';
         g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('$', x, y + 1);
         g.restore();
       }
-      const setAimFromEvent = (e) => {
+      const setAim = (e) => {
         if (dropping) return;
         const r = canvas.getBoundingClientRect();
-        const x = ((e.clientX - r.left) / r.width) * W;
-        aim = Math.max(0, Math.min(cols - 1, Math.floor(x / colW)));
+        aimX = Math.max(CHIP_R + 2, Math.min(W - CHIP_R - 2, ((e.clientX - r.left) / r.width) * W));
         draw();
       };
-      canvas.addEventListener('pointerdown', setAimFromEvent);
-      canvas.addEventListener('pointermove', (e) => { if (e.buttons) setAimFromEvent(e); });
+      canvas.addEventListener('pointerdown', setAim);
+      canvas.addEventListener('pointermove', (e) => { if (e.buttons) setAim(e); });
 
-      async function drop() {
+      // One physics step: gravity, then collisions with pegs, walls, dividers and floor.
+      let lastHit = 0;
+      function step(dt, now) {
+        chip.vy += GRAVITY * dt;
+        chip.x += chip.vx * dt;
+        chip.y += chip.vy * dt;
+        // pegs
+        for (const p of PEGS) {
+          const dx = chip.x - p.x, dy = chip.y - p.y;
+          const d = Math.hypot(dx, dy);
+          const minD = CHIP_R + PEG_R;
+          if (d < minD && d > 0) {
+            const nx = dx / d, ny = dy / d;
+            chip.x = p.x + nx * minD;
+            chip.y = p.y + ny * minD;
+            const vn = chip.vx * nx + chip.vy * ny;
+            if (vn < 0) {
+              chip.vx -= (1 + PEG_BOUNCE) * vn * nx;
+              chip.vy -= (1 + PEG_BOUNCE) * vn * ny;
+              // a hair of randomness so a chip can't balance on top of a peg
+              const tx = -ny, ty = nx;
+              const kick = (ctx.rng.next() - 0.5) * 60 + (Math.abs(nx) < 0.12 ? (ctx.rng.chance(0.5) ? 70 : -70) : 0);
+              chip.vx += tx * kick; chip.vy += ty * kick;
+              if (now - lastHit > 55) { sfx.clack(); lastHit = now; }
+            }
+          }
+        }
+        // side walls
+        if (chip.x < CHIP_R) { chip.x = CHIP_R; chip.vx = Math.abs(chip.vx) * WALL_BOUNCE; }
+        if (chip.x > W - CHIP_R) { chip.x = W - CHIP_R; chip.vx = -Math.abs(chip.vx) * WALL_BOUNCE; }
+        // slot dividers (thin vertical walls)
+        if (chip.y > SLOT_TOP - CHIP_R) {
+          for (let i = 1; i < COLS; i++) {
+            const wx = i * COL_W;
+            const dx = chip.x - wx;
+            if (Math.abs(dx) < CHIP_R + 1.5) {
+              if (chip.y < SLOT_TOP) {
+                // landing on top of a divider: treat its tip like a peg
+                const tip = { x: wx, y: SLOT_TOP };
+                const ddx = chip.x - tip.x, ddy = chip.y - tip.y, dd = Math.hypot(ddx, ddy) || 1;
+                if (dd < CHIP_R + 2) {
+                  const nx = ddx / dd, ny = ddy / dd;
+                  chip.x = tip.x + nx * (CHIP_R + 2); chip.y = tip.y + ny * (CHIP_R + 2);
+                  const vn = chip.vx * nx + chip.vy * ny;
+                  if (vn < 0) { chip.vx -= 1.4 * vn * nx; chip.vy -= 1.4 * vn * ny; chip.vx += (dx >= 0 ? 40 : -40); }
+                }
+              } else {
+                chip.x = wx + Math.sign(dx || 1) * (CHIP_R + 1.5);
+                chip.vx = -chip.vx * WALL_BOUNCE;
+              }
+            }
+          }
+        }
+        // floor
+        if (chip.y > FLOOR - CHIP_R) {
+          chip.y = FLOOR - CHIP_R;
+          chip.vy = -chip.vy * 0.2;
+          chip.vx *= 0.6;
+        }
+        // speed limit keeps it looking like a real chip
+        const sp = Math.hypot(chip.vx, chip.vy);
+        if (sp > 650) { chip.vx *= 650 / sp; chip.vy *= 650 / sp; }
+      }
+
+      function drop() {
         if (dropping || chips <= 0) return;
         dropping = true;
         dropBtn.disabled = true;
         chips--;
         renderChips();
-        let c = aim;
-        chipPos = { x: xOf(c), y: 22 };
-        for (let r = 0; r < rows; r++) {
-          const dir = c <= 0 ? 0.5 : c >= cols - 1 ? -0.5 : ctx.rng.chance(0.5) ? 0.5 : -0.5;
-          const nc = c + dir;
-          const x0 = xOf(c), x1 = xOf(nc);
-          const y0 = chipPos.y, y1 = topY + r * rowH + rowH / 2 + (r === rows - 1 ? 20 : 0);
-          const frames = 7;
-          for (let f = 1; f <= frames; f++) {
-            const t = f / frames;
-            chipPos = { x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t - Math.sin(t * Math.PI) * 8 };
-            draw();
-            await sleep(16);
-          }
-          sfx.clack();
-          c = nc;
-        }
-        const slot = Math.max(0, Math.min(cols - 1, Math.round(c)));
-        chipPos = { x: xOf(slot), y: slotTop + 24 };
-        draw();
+        chip = { x: aimX, y: 22, vx: (ctx.rng.next() - 0.5) * 10, vy: 0 };
+        let last = performance.now();
+        let settledFor = 0;
+        let simTime = 0;
+        const loop = (now) => {
+          const frame = Math.min(0.033, (now - last) / 1000) * TIME_SCALE;
+          last = now;
+          const n = Math.ceil(frame / 0.003);
+          for (let i = 0; i < n; i++) step(frame / n, now);
+          simTime += frame;
+          draw();
+          const onFloor = chip.y >= FLOOR - CHIP_R - 0.5;
+          settledFor = onFloor && Math.abs(chip.vx) < 25 ? settledFor + frame : 0;
+          if (settledFor > 0.25 || (onFloor && simTime > 14)) return land();
+          raf = requestAnimationFrame(loop);
+        };
+        raf = requestAnimationFrame(loop);
+      }
+
+      async function land() {
+        const slot = Math.max(0, Math.min(COLS - 1, Math.floor(chip.x / COL_W)));
         const val = SLOTS[slot];
         winnings += val;
-        results.push(val);
         total.textContent = `Winnings: ${dollars(winnings)}`;
         if (val === 10000) { sfx.win(); confetti(60); } else if (val > 0) sfx.ding(); else sfx.bad();
-        await sleep(800);
-        chipPos = null;
+        await sleep(900);
+        chip = null;
         dropping = false;
-        if (chips > 0) {
-          dropBtn.disabled = false;
-          draw();
-        } else finish();
+        draw();
+        if (chips > 0) dropBtn.disabled = false;
+        else finish();
       }
+
       draw();
       area.append(
         h('p', { class: 'prompt' }, 'Tap the board to aim, then drop'),
@@ -200,17 +274,17 @@ export const plinko = {
           skill: correct / 4,
           flair: clamp(winnings / 10000),
           line: `Plinko paid out ${dollars(winnings)}!`,
-          reveal: items.map((it) => ({ item: it, text: dollars(Math.floor(it.price)) })),
+          reveal: items.map((it) => ({ item: it, text: money(it.price) })),
         }), 700);
     }
   },
 };
 
 // ---------- Punch a Bunch ----------
-const PUNCH_VALUES = [
-  25000, 10000, 10000, 5000, 5000, 5000, 5000,
-  ...Array(8).fill(1000), ...Array(10).fill(500), ...Array(10).fill(250), ...Array(15).fill(100),
+const PUNCH_TIERS = [
+  [25000, 1], [10000, 2], [5000, 4], [1000, 8], [500, 10], [250, 10], [100, 15],
 ];
+const PUNCH_VALUES = PUNCH_TIERS.flatMap(([v, n]) => Array(n).fill(v));
 
 export const punchABunch = {
   id: 'punch-a-bunch',
@@ -218,10 +292,12 @@ export const punchABunch = {
   type: 'Chance',
   icon: '👊',
   blurb: 'Call higher or lower to earn punches, then punch for cash.',
+  goal: 'Keep $1,000 or more',
+  flairInfo: 'Big cash kept: $1,000 per point, so $10,000 or more is full flair',
   rules: [
     'Four prizes are shown with a price. Say whether the real price is higher or lower to earn a punch.',
-    'Punch a hole in the 50-hole board to reveal a cash amount.',
-    'Keep it, or throw it away and punch again if you have punches left. Keep $1,000 or more to win.',
+    'Punch a hole in the 50-hole board. The odds board shows every amount and how many are left.',
+    'Keep what you punch, or throw it away and punch again if you have punches left.',
   ],
   play(ctx) {
     const items = ctx.pool.pick({ min: 15, max: 400, count: 4 });
@@ -238,14 +314,13 @@ export const punchABunch = {
     function pricePhase() {
       area.innerHTML = '';
       const it = items[idx];
-      const up = ctx.rng.chance(0.5);
-      const factor = up ? ctx.rng.pick([0.7, 0.78, 0.85, 0.9]) : ctx.rng.pick([1.1, 1.15, 1.22, 1.3]);
-      const shown = Math.max(1, Math.round(it.price * factor));
+      const realIsHigher = ctx.rng.chance(0.5);
+      const shown = fakePrice(it.price, ctx.rng, { minOff: 0.1, maxOff: 0.3, dir: realIsHigher ? -1 : 1 });
       let locked = false;
       area.append(
         h('div', { class: 'mini-progress center' }, `Prize ${idx + 1} of 4`),
-        h('div', { class: 'solo-card' }, itemCard(it, { size: 'medium', extra: h('div', { class: 'price-tag' }, dollars(shown)) })),
-        h('p', { class: 'prompt' }, `Is the real price higher or lower than ${dollars(shown)}?`),
+        h('div', { class: 'solo-card' }, itemCard(it, { size: 'medium', extra: h('div', { class: 'price-tag' }, money(shown)) })),
+        h('p', { class: 'prompt' }, `Is the real price higher or lower than ${money(shown)}?`),
         h('div', { class: 'choice-row' },
           bigButton('⬆ Higher', () => call(true), 'btn-teal'),
           bigButton('⬇ Lower', () => call(false), 'btn-pink'))
@@ -270,14 +345,31 @@ export const punchABunch = {
         return finish(0);
       }
       const values = ctx.rng.shuffle(PUNCH_VALUES);
+      const left = Object.fromEntries(PUNCH_TIERS.map(([v, n]) => [v, n]));
       let current = null;
       let busy = false;
+      const odds = h('div', { class: 'odds-board' });
+      const renderOdds = () => {
+        const remaining = Object.values(left).reduce((a, b) => a + b, 0);
+        const big = PUNCH_TIERS.filter(([v]) => v >= 1000).reduce((a, [v]) => a + left[v], 0);
+        odds.innerHTML = '';
+        odds.append(
+          h('div', { class: 'odds-head' }, h('b', {}, 'What’s left on the board'), h('span', {}, `${remaining} holes`)),
+          h('div', { class: 'odds-grid' }, PUNCH_TIERS.map(([v, n]) =>
+            h('div', { class: `odds-row ${left[v] === 0 ? 'gone' : ''} ${v >= 1000 ? 'big' : ''}` },
+              h('span', { class: 'odds-amt' }, dollars(v)),
+              h('span', { class: 'odds-bar' }, h('i', { style: { width: (left[v] / 15) * 100 + '%' } })),
+              h('span', { class: 'odds-count' }, `${left[v]} of ${n}`)))),
+          h('div', { class: 'odds-foot' }, `Chance a punch is $1,000 or more: ${Math.round((big / remaining) * 100)}%`)
+        );
+      };
+      renderOdds();
       const msg = h('p', { class: 'prompt' }, 'Pick a hole to punch!');
       const actions = h('div', { class: 'choice-row' });
       const holes = values.map((v, i) =>
-        h('button', { type: 'button', class: 'punch-hole', onclick: () => punch(i) }, h('span', {}, ''))
+        h('button', { type: 'button', class: 'punch-hole', 'aria-label': `Hole ${i + 1}`, onclick: () => punch(i) }, h('span', {}, ''))
       );
-      area.append(msg, h('div', { class: 'punch-board' }, holes), actions);
+      area.append(odds, msg, h('div', { class: 'punch-board' }, holes), actions);
 
       function punch(i) {
         if (busy || holes[i].classList.contains('punched')) return;
@@ -285,6 +377,8 @@ export const punchABunch = {
         punches--;
         renderBar();
         current = values[i];
+        left[current]--;
+        renderOdds();
         holes[i].classList.add('punched');
         holes[i].firstChild.textContent = dollars(current);
         current >= 5000 ? sfx.win() : sfx.pop();
@@ -293,7 +387,12 @@ export const punchABunch = {
         if (punches > 0) {
           actions.append(
             bigButton(`Keep ${dollars(current)}`, () => finish(current), 'btn-gold'),
-            bigButton('Throw it back', () => { msg.textContent = `Pick another hole (${punches} left)`; actions.innerHTML = ''; busy = false; holes[i].classList.add('discarded'); }, 'btn-ghost')
+            bigButton('Throw it back', () => {
+              msg.textContent = `Pick another hole (${punches} left)`;
+              actions.innerHTML = '';
+              busy = false;
+              holes[i].classList.add('discarded');
+            }, 'btn-ghost')
           );
         } else {
           msg.textContent = `Last punch: you keep ${dollars(current)}!`;

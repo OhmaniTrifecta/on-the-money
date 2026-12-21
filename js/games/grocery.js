@@ -9,6 +9,8 @@ export const groceryGame = {
   type: 'Grocery',
   icon: '🛒',
   blurb: 'Fill the cart so the total lands between $20 and $22.',
+  goal: 'Total between $20.00 and $22.00',
+  flairInfo: 'Land within 25¢ of $21.00 for full flair, within 60¢ for half',
   rules: [
     'Pick a grocery item and choose how many to buy. Each item can only be bought once.',
     'The register adds it up. Keep shopping until you reach at least $20.',
@@ -109,6 +111,8 @@ export const hiLo = {
   type: 'Grocery',
   icon: '📊',
   blurb: 'Find the three most expensive grocery items.',
+  goal: 'Pick all 3 of the most expensive items',
+  flairInfo: 'Lock in fast: full flair within 6 seconds, none after 26',
   rules: [
     'Six grocery items are on the board with their prices hidden.',
     'Pick the three you think are the most expensive.',

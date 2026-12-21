@@ -1,5 +1,5 @@
 // Digit games: Lucky Seven, Dice Game
-import { h, money, dollars, itemCard, clamp, sleep } from '../lib.js';
+import { h, money, dollars, itemCard, clamp, sleep, noFreeNine } from '../lib.js';
 import { sfx } from '../audio.js';
 import { bigButton } from '../ui.js';
 
@@ -18,13 +18,15 @@ export const luckySeven = {
   type: 'Digit puzzle',
   icon: '🍀',
   blurb: 'Start with $7. Lose $1 for every number you miss.',
+  goal: 'Finish with at least $1 left',
+  flairInfo: 'Exact digit guesses: about 3 points each',
   rules: [
     'The big prize is shown with the first digit of its price.',
     'Guess each remaining digit, one at a time. You start with $7.',
     'For every number you are off on a digit, you lose $1. Finish with money left and you win.',
   ],
   play(ctx) {
-    const item = ctx.pool.one({ store: 'bestbuy', min: 1000, max: 9999 });
+    const item = ctx.pool.one({ store: 'bestbuy', min: 1000, max: 9999, filter: noFreeNine });
     const price = String(Math.floor(item.price));
     let cash = 7;
     let pos = 1;
@@ -112,6 +114,8 @@ export const diceGame = {
   type: 'Digit puzzle',
   icon: '🎲',
   blurb: 'Roll for each digit and call higher or lower.',
+  goal: 'Get every digit right',
+  flairInfo: 'Rolling exact matches: about 3 points each',
   rules: [
     'The big prize has a price where every digit after the first is between 1 and 6.',
     'Roll the die for each digit. If it matches, that digit is yours.',

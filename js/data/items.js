@@ -1,4 +1,5 @@
 // SAMPLE ITEM POOL
+// Brands are filled in by the BRAND_RULES at the bottom of this file.
 // These are realistic sample products with sample prices, used until the
 // live Kroger and Best Buy price feeds are connected. Each row:
 // [name, price, emoji, category]
@@ -52,7 +53,7 @@ const KROGER = [
   ['Fruit Snacks, 10 ct', 3.29, '🍬', 'snacks'],
   ['Roasted Salted Peanuts, 16 oz', 3.99, '🥜', 'snacks'],
   ['Mixed Nuts, 15 oz', 9.99, '🥜', 'snacks'],
-  ['Goldfish-Style Cheddar Crackers, 30 oz', 9.49, '🐠', 'snacks'],
+  ['Cheddar Fish Crackers, 30 oz', 9.49, '🐠', 'snacks'],
   ['Milk Chocolate Candy Bar, 6 pack', 6.99, '🍫', 'snacks'],
   ['Gummy Bears, 5 oz', 1.99, '🧸', 'snacks'],
   ['Beef Jerky, Original, 2.85 oz', 6.49, '🥩', 'snacks'],
@@ -308,6 +309,77 @@ const BESTBUY = [
   ['Gas Range, Convection', 1462.99, '🔥', 'appliances'],
 ];
 
+
+// Brand for each sample item: first rule whose text appears in the name wins.
+// Live data will carry its own brand and photo (img) for every item.
+const KROGER_BRANDS = [
+  ['Honey Nut', 'General Mills'], ['Frosted Corn', "Kellogg's"], ['Rolled Oats', 'Quaker'], ['Instant Oatmeal', 'Quaker'],
+  ['Pancake Mix', 'Krusteaz'], ['Frozen Waffles', 'Eggo'], ['Toaster Pastries', 'Pop-Tarts'], ['Granola Bars', 'Quaker'],
+  ['Peanut Butter', 'Jif'], ['Grape Jelly', "Smucker's"], ['Spaghetti', 'Barilla'], ['Marinara', 'Prego'], ['Macaroni', 'Kraft'],
+  ['Chicken Noodle Soup', "Campbell's"], ['Black Beans', "Bush's"], ['Ketchup', 'Heinz'], ['Mustard', "French's"],
+  ['Mayonnaise', "Hellmann's"], ['Olive Oil', 'Bertolli'], ['Vegetable Oil', 'Crisco'], ['Flour,', 'Gold Medal'], ['Flour Tortillas', 'Mission'],
+  ['Sugar', 'Domino'], ['Tuna', 'StarKist'], ['Ramen', 'Maruchan'], ['Taco', 'Old El Paso'], ['Salsa', 'Tostitos'],
+  ['Pepper', 'McCormick'], ['Iodized Salt', 'Morton'], ['Chocolate Chips', 'Nestlé Toll House'], ['Brownie', 'Betty Crocker'],
+  ['Potato Chips', "Lay's"], ['Cheese Puffs', 'Cheetos'], ['Tortilla Chips', 'Tostitos'], ['Pretzel', 'Rold Gold'],
+  ['Popcorn', "Orville Redenbacher's"], ['Sandwich Cookies', 'Oreo'], ['Fruit Snacks', "Welch's"], ['Peanuts', 'Planters'],
+  ['Mixed Nuts', 'Planters'], ['Fish Crackers', 'Goldfish'], ['Candy Bar', "Hershey's"], ['Gummy', 'Haribo'], ['Jerky', "Jack Link's"],
+  ['Rice Crispy', "Kellogg's"], ['Cola', 'Coca-Cola'], ['Lemon-Lime', 'Sprite'], ['Orange Juice', 'Tropicana'], ['Apple Juice', "Mott's"],
+  ['Sports Drink', 'Gatorade'], ['Ground Coffee', 'Folgers'], ['Coffee Pods', 'Starbucks'], ['Tea Bags', 'Lipton'],
+  ['Sparkling Water', 'LaCroix'], ['Energy Drink', 'Red Bull'], ['Hot Cocoa', 'Swiss Miss'], ['Juice Boxes', 'Capri Sun'],
+  ['Butter', "Land O'Lakes"], ['American Cheese', 'Kraft'], ['Greek Yogurt', 'Chobani'], ['Cream Cheese', 'Philadelphia'],
+  ['Sour Cream', 'Daisy'], ['Strawberries', "Driscoll's"], ['Baby Carrots', 'Bolthouse Farms'], ['Pizza', 'DiGiorno'],
+  ['Ice Cream Sandwiches', 'Kroger'], ['Vanilla Ice Cream', "Breyers"], ['French Fries', 'Ore-Ida'], ['Nuggets', 'Tyson'],
+  ['Frozen Broccoli', 'Birds Eye'], ['Burritos', 'El Monterey'], ['Popsicles', 'Popsicle'], ['Sandwich Bread', 'Wonder'],
+  ['Bagels', "Thomas'"], ['Bakery', 'Kroger Bakery'], ['Donuts', 'Krispy Kreme'], ['Bacon', 'Oscar Mayer'], ['Hot Dogs', "Nathan's"],
+  ['Rotisserie', 'Kroger Deli'], ['Paper Towels', 'Bounty'], ['Toilet Paper', 'Charmin'], ['Dish Soap', 'Dawn'], ['Laundry', 'Tide'],
+  ['Dishwasher Pods', 'Cascade'], ['Trash Bags', 'Glad'], ['Foil', 'Reynolds'], ['Storage Bags', 'Ziploc'], ['Baby Wipes', 'Pampers'],
+  ['Disinfecting', 'Clorox'], ['Batteries', 'Duracell'], ['Candle', 'Glade'], ['Sponges', 'Scotch-Brite'], ['Toothpaste', 'Crest'],
+  ['Shampoo', 'Pantene'], ['Body Wash', 'Dove'], ['Deodorant', 'Degree'], ['Bandages', 'Band-Aid'], ['Sunscreen', 'Banana Boat'],
+  ['Cotton Swabs', 'Q-tips'], ['Lip Balm', 'ChapStick'], ['Diapers', 'Huggies'], ['Dog Food', 'Purina'], ['Cat Litter', 'Tidy Cats'],
+  ['Dog Treats', 'Milk-Bone'], ['Wet Cat', 'Friskies'], ['Bouquet', 'Kroger Floral'],
+  ['Bananas', 'Fresh produce'], ['Apples', 'Fresh produce'], ['Avocado', 'Fresh produce'], ['Potatoes', 'Fresh produce'],
+  ['Onions', 'Fresh produce'], ['Watermelon', 'Fresh produce'], ['Blueberries', 'Fresh produce'], ['Broccoli Crowns', 'Fresh produce'],
+  ['Lemons', 'Fresh produce'], ['Grapes', 'Fresh produce'],
+];
+const BESTBUY_BRANDS = [
+  ['Lightning', 'Apple'], ['20W', 'Apple'], ['Power Bank', 'Anker'], ['Wireless Charging', 'Belkin'], ['Phone Case', 'OtterBox'],
+  ['Screen Protector', 'ZAGG'], ['Surge', 'Belkin'], ['Flash Drive', 'SanDisk'], ['microSD', 'SanDisk'], ['Backpack', 'Targus'],
+  ['Car Mount', 'iOttie'], ['Smart LED', 'Philips Hue'], ['Wireless Mouse', 'Logitech'], ['Gaming Mouse', 'Razer'],
+  ['Keyboard', 'Corsair'], ['Webcam', 'Logitech'], ['Mouse Pad', 'SteelSeries'], ['Wired Earbuds', 'Sony'], ['True Wireless', 'JBL'],
+  ['Noise-Canceling Wireless Earbuds', 'Apple'], ['Over-Ear', 'Sony'], ['Kids Volume', 'JLab'], ['Bluetooth Speaker', 'JBL'],
+  ['Mini Speaker', 'JBL'], ['Party Speaker', 'JBL'], ['Soundbar with', 'Samsung'], ['Compact Soundbar', 'Roku'],
+  ['Turntable', 'Audio-Technica'], ['Karaoke', 'The Singing Machine'], ['32 inch', 'Insignia'], ['43 inch', 'TCL'], ['55 inch', 'Hisense'],
+  ['65 inch 4K QLED', 'Samsung'], ['65 inch OLED', 'LG'], ['75 inch', 'Sony'], ['85 inch', 'Samsung'], ['77 inch', 'LG'], ['98 inch', 'TCL'],
+  ['Streaming Stick', 'Roku'], ['Wall Mount', 'Rocketfish'], ['Home Theater Projector', 'Epson'], ['Chromebook', 'Lenovo'],
+  ['15.6 inch Laptop', 'HP'], ['13 inch Ultralight', 'Apple'], ['16 inch Pro', 'Apple'], ['18 inch Elite', 'Alienware'],
+  ['Gaming Laptop, RTX', 'ASUS'], ['Gaming Desktop', 'CyberPowerPC'], ['All-in-One', 'HP'], ['27 inch 4K', 'LG'],
+  ['24 inch Gaming', 'Samsung'], ['10.9 inch Tablet', 'Apple'], ['Pro Tablet', 'Apple'], ['Kids Tablet', 'Amazon'],
+  ['Inkjet', 'HP'], ['Laser Printer', 'Brother'], ['3D Printer', 'Bambu Lab'], ['External Hard Drive', 'WD'], ['Portable SSD', 'Samsung'],
+  ['Mesh', 'eero'], ['E-Reader', 'Kobo'], ['Unlocked Smartphone', 'Google'], ['Flagship Smartphone', 'Samsung'], ['Foldable', 'Samsung'],
+  ['Smartwatch, GPS', 'Apple'], ['Fitness Tracker', 'Fitbit'], ['Adventure Smartwatch', 'Garmin'], ['Item Tracker', 'Apple'],
+  ['Console, Disc', 'Sony'], ['Handheld Game', 'Nintendo'], ['Wireless Game Controller', 'Xbox'], ['New Release', 'EA Sports'],
+  ['Family Party', 'Nintendo'], ['Gaming Headset', 'SteelSeries'], ['VR Headset', 'Meta'], ['Gaming Chair', 'Corsair'],
+  ['Gift Card', 'Xbox'], ['Charging Dock', 'PowerA'], ['Arcade', 'Arcade1Up'], ['Smart Speaker', 'Amazon'], ['Smart Display', 'Google'],
+  ['Doorbell', 'Ring'], ['Indoor Security', 'Wyze'], ['Thermostat', 'Google Nest'], ['Smart Plug', 'TP-Link Kasa'], ['Mop', 'Roborock'],
+  ['Robot Vacuum', 'iRobot'], ['Smart Lock', 'Schlage'], ['Outdoor Security', 'Arlo'], ['Air Fryer', 'Ninja'], ['Toaster Oven', 'Ninja'],
+  ['Single-Serve', 'Keurig'], ['Espresso', 'Breville'], ['Blender', 'Ninja'], ['Stand Mixer', 'KitchenAid'], ['Multi-Cooker', 'Instant Pot'],
+  ['2-Slice', 'Cuisinart'], ['Kettle', 'Cuisinart'], ['Waffle', 'Dash'], ['Popcorn Machine', 'Nostalgia'], ['French Door', 'LG'],
+  ['Side-by-Side', 'Samsung'], ['Front-Load', 'Samsung'], ['Electric Dryer', 'Whirlpool'], ['Dishwasher', 'Bosch'],
+  ['Electric Range', 'GE'], ['Gas Range', 'Samsung'], ['Laundry Pair', 'LG'], ['Upright Freezer', 'Frigidaire'], ['Window Air', 'LG'],
+  ['Cordless Stick', 'Dyson'], ['Space Heater', 'Lasko'], ['Air Purifier', 'Coway'], ['Instant Film', 'Fujifilm'], ['Action Camera', 'GoPro'],
+  ['Mirrorless', 'Canon'], ['Camera Drone', 'DJI'], ['Mini Drone', 'Holy Stone'], ['Electric Scooter', 'Segway'], ['Electric Bike', 'Aventon'],
+  ['Remote Control Car', 'Traxxas'], ['Coding Robot', 'Sphero'], ['Digital Picture', 'Aura'], ['Massage Gun', 'Therabody'],
+  ['Body Scale', 'Withings'], ['Electric Toothbrush', 'Oral-B'], ['Hair Dryer', 'Dyson'], ['Indoor', 'Ninja'], ['Massage Chair', 'Osaki'],
+  ['Smart Bike', 'Peloton'], ['Launch Monitor', 'Rapsodo'], ['Pizza Oven', 'Ooni'], ['Telescope', 'Celestron'], ['Digital Piano', 'Yamaha'],
+  ['Electric Guitar', 'Fender'], ['Power Station', 'Jackery'], ['Seat Cushion', 'HoMedics'], ['Microphone', 'Logitech G'],
+  ['Smart Glasses', 'Ray-Ban Meta'], ['Movie Collection', 'Warner Bros.'], ['Blu-ray', 'Universal'],
+];
+const brandFor = (name, store) => {
+  const rules = store === 'kroger' ? KROGER_BRANDS : BESTBUY_BRANDS;
+  const hit = rules.find(([key]) => name.includes(key));
+  return hit ? hit[1] : store === 'kroger' ? 'Kroger' : 'Insignia';
+};
+
 function build(rows, store, prefix) {
   return rows.map(([name, price, emoji, cat], i) => ({
     id: `${prefix}${i}`,
@@ -316,6 +388,8 @@ function build(rows, store, prefix) {
     emoji,
     cat,
     store,
+    brand: brandFor(name, store),
+    img: null, // live data will supply a product photo URL here
   }));
 }
 

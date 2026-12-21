@@ -97,11 +97,12 @@ function howToPlay() {
         row('Each pricing game', '100'),
         row('   Win by the show’s rules', '50'),
         row('   Skill: how accurately you priced', 'up to 40'),
-        row('   Flair: lucky bounces and speed', 'up to 10'),
+        row('   Flair: a small bonus for style', 'up to 10'),
         row('Big Wheel (points = cents)', '100'),
         row('Showcase accuracy', 'up to 150'),
         row('Double Showcase (within 5%)', '50'),
         row('Win streak bonuses', 'up to 100')),
+      h('p', { class: 'muted' }, 'Flair is a small bonus, never more than 10 points a game, for doing something with style: answering fast, nailing an exact price, or a lucky big payout in Plinko or Punch a Bunch. Each game’s intro card says exactly what earns its flair.'),
       h('p', { class: 'muted' }, 'Points come from how well you play, not how expensive the prizes are. Accuracy is judged in percent, so a $4 cereal and a $900 TV count the same. Win games in a row for streak bonuses: +5, +10, +15 and so on.')),
     h('section', { class: 'panel' },
       h('h2', {}, 'Hot seat'),
@@ -374,7 +375,10 @@ function intro(segName, player) {
       h('h1', { class: 'intro-title' }, g.name),
       h('p', { class: 'intro-blurb' }, g.blurb),
       h('ol', { class: 'intro-rules' }, g.rules.map((r) => h('li', {}, r))),
-      h('div', { class: 'intro-scoring' }, 'Win 50 · Skill up to 40 · Flair up to 10')),
+      h('div', { class: 'intro-facts' },
+        h('div', { class: 'fact goal' }, h('b', {}, '🎯 To win (50 pts)'), h('span', {}, g.goal)),
+        h('div', { class: 'fact' }, h('b', {}, '📏 Skill (up to 40)'), h('span', {}, 'How accurately you priced things in this game')),
+        h('div', { class: 'fact' }, h('b', {}, '✨ Flair (up to 10)'), h('span', {}, g.flairInfo)))),
     h('div', { class: 'sticky-cta' }, bigButton("Let's play!", () => playSegment(segName, player), 'btn-gold btn-huge'))
   );
 }
@@ -412,6 +416,7 @@ function playSegment(segName, player) {
     return;
   }
   const g = gameForSeg(segName);
+  stage.append(h('div', { class: 'goal-chip' }, h('b', {}, '🎯 Goal: '), g.goal));
   g.play(makeCtx(stage, segName, player, (res) => {
     const pts = scoreGame(res, show.mode === 'practice' ? null : player);
     player.total += pts.total;

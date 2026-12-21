@@ -1,70 +1,8 @@
-// Quick pick games: Most Expensive, Double Prices, Squeeze Play
-import { h, money, dollars, itemCard, accuracy, clamp } from '../lib.js';
+// Quick games: Double Prices, Squeeze Play
+import { h, money, dollars, itemCard, accuracy, clamp, fakePrice, noFreeNine } from '../lib.js';
 import { sfx } from '../audio.js';
-import { bigButton } from '../ui.js';
 
 const speedFlair = (startedAt) => clamp(1 - ((performance.now() - startedAt) / 1000 - 3) / 12);
-
-export const mostExpensive = {
-  id: 'most-expensive',
-  name: 'Most Expensive',
-  type: 'Quick pick',
-  icon: '💎',
-  blurb: 'Three prizes. Pick the one that costs the most.',
-  rules: [
-    'You see three prizes with their prices hidden.',
-    'Tap the one you think is the most expensive.',
-    'Pick it and you win. Answer fast for bonus flair points.',
-  ],
-  play(ctx) {
-    // Keep the three prices in the same ballpark so it's a real decision.
-    const store = ctx.rng.pick(['kroger', 'bestbuy', 'bestbuy']);
-    const anchor = ctx.pool.one({ store, min: store === 'kroger' ? 3 : 30, max: store === 'kroger' ? 15 : 1500 });
-    const others = ctx.pool.pick({
-      store, count: 2, spread: 0.08,
-      min: anchor.price * 0.55, max: anchor.price * 1.8,
-      filter: (i) => Math.abs(i.price - anchor.price) / Math.max(i.price, anchor.price) >= 0.08,
-    });
-    const items = ctx.rng.shuffle([anchor, ...others]);
-    const sorted = [...items].sort((a, b) => b.price - a.price);
-    const start = performance.now();
-    let locked = false;
-    const row = h('div', { class: 'card-row three' });
-    const cards = items.map((it) =>
-      itemCard(it, {
-        onClick: () => choose(it),
-        extra: h('div', { class: 'price-tag hidden-tag' }, '?'),
-      })
-    );
-    row.append(...cards);
-    ctx.stage.append(h('p', { class: 'prompt' }, 'Which prize is the most expensive?'), row);
-
-    function choose(it) {
-      if (locked) return;
-      locked = true;
-      sfx.tap();
-      cards.forEach((c, i) => {
-        const tag = c.querySelector('.price-tag');
-        tag.textContent = money(items[i].price);
-        tag.classList.remove('hidden-tag');
-        if (items[i] === sorted[0]) c.classList.add('is-correct');
-        if (items[i] === it) c.classList.add('is-picked');
-        if (items[i] === it && it !== sorted[0]) c.classList.add('is-wrong');
-      });
-      const won = it === sorted[0];
-      const second = it === sorted[1];
-      won ? sfx.good() : sfx.bad();
-      ctx.later(() =>
-        ctx.done({
-          won,
-          skill: won ? 1 : second ? 0.4 : 0,
-          flair: won ? speedFlair(start) : 0,
-          line: won ? 'You found the most expensive prize!' : `The ${sorted[0].name} was the most expensive.`,
-          reveal: sorted.map((x) => ({ item: x, text: money(x.price) })),
-        }), 1400);
-    }
-  },
-};
 
 export const doublePrices = {
   id: 'double-prices',
@@ -72,17 +10,16 @@ export const doublePrices = {
   type: 'Quick pick',
   icon: '⚖️',
   blurb: 'One prize, two prices. Pick the real one.',
+  goal: 'Pick the real price',
+  flairInfo: 'Answer fast: full flair within 3 seconds, none after 15',
   rules: [
     'One prize is shown with two price tags.',
-    'One price is real and the other is fake.',
-    'Pick the real price to win. Answer fast for bonus flair points.',
+    'One price is real and the other is fake. Both end the same way, so look at the whole number.',
+    'Pick the real price to win.',
   ],
   play(ctx) {
-    const item = ctx.pool.one({ min: 8, max: 3000 });
-    const factor = ctx.rng.pick([0.72, 0.78, 0.82, 1.2, 1.26, 1.35]);
-    let fake = item.price * factor;
-    fake = item.price >= 100 ? Math.round(fake / 10) * 10 - 0.01 : Math.round(fake * 4) / 4 - 0.01;
-    if (Math.abs(fake - item.price) < 0.5) fake = item.price + 3;
+    const item = ctx.pool.one({ min: 2, max: 3000 });
+    const fake = fakePrice(item.price, ctx.rng, { minOff: 0.12, maxOff: 0.3 });
     const opts = ctx.rng.shuffle([item.price, fake]);
     const start = performance.now();
     let locked = false;
@@ -121,22 +58,21 @@ export const squeezePlay = {
   type: 'Digit puzzle',
   icon: '🗜️',
   blurb: 'The price has one extra digit. Squeeze it out.',
+  goal: 'Remove the one digit that doesn’t belong',
+  flairInfo: 'Answer fast: full flair within 3 seconds, none after 15',
   rules: [
-    "A prize's price is shown with one extra digit tucked inside.",
+    "A prize's price (in whole dollars) is shown with one extra digit tucked inside.",
     'Tap the digit that does not belong. You cannot remove the first or last digit.',
     'Leave the right price behind and you win.',
   ],
   play(ctx) {
-    const item = ctx.pool.one({ store: 'bestbuy', min: 100, max: 5000 });
+    const item = ctx.pool.one({ store: 'bestbuy', min: 100, max: 5000, filter: noFreeNine });
     const real = String(Math.floor(item.price));
-    // insert an extra digit somewhere between first and last
     let shown;
     for (let tries = 0; tries < 20; tries++) {
       const pos = ctx.rng.int(1, real.length - 1);
       const d = String(ctx.rng.int(0, 9));
-      const s = real.slice(0, pos) + d + real.slice(pos);
-      // make sure removing some other middle digit doesn't also make the real price
-      shown = s;
+      shown = real.slice(0, pos) + d + real.slice(pos);
       if (d !== real[pos] && d !== real[pos - 1]) break;
     }
     const start = performance.now();

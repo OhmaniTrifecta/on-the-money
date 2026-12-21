@@ -67,6 +67,31 @@ export function accuracy(guess, actual, full = 0.02, zero = 0.5) {
 
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
+// A believable wrong price: it keeps the real price's ending (so a real
+// $249.99 gets fakes like $199.99 or $299.99, and a real $3.29 gets $2.79 or
+// $3.89). Endings never give the answer away.
+// dir: +1 fake above the real price, -1 below, 0 either.
+export function fakePrice(real, rng, { minOff = 0.12, maxOff = 0.35, dir = 0 } = {}) {
+  const cents = Math.round((real - Math.floor(real)) * 100);
+  const whole = Math.floor(real);
+  for (let t = 0; t < 40; t++) {
+    const up = dir ? dir > 0 : rng.chance(0.5);
+    const target = real * (1 + (up ? 1 : -1) * (minOff + rng.next() * (maxOff - minOff)));
+    let fake;
+    if (real >= 1000) fake = Math.floor(target / 100) * 100 + (whole % 100) + cents / 100;
+    else if (real >= 20) fake = Math.floor(target / 10) * 10 + (whole % 10) + cents / 100;
+    else fake = Math.floor(target * 10) / 10 + (cents % 10) / 100;
+    fake = Math.round(fake * 100) / 100;
+    const off = Math.abs(fake - real) / real;
+    if (fake >= 0.5 && off >= minOff * 0.6 && (!dir || (dir > 0) === (fake > real))) return fake;
+  }
+  return Math.round(real * (dir < 0 ? 0.75 : 1.3) * 100) / 100;
+}
+
+// For digit games: skip prices whose last dollar digit is 9, since most
+// store prices end that way and it would be a free digit.
+export const noFreeNine = (i) => Math.floor(i.price) % 10 !== 9;
+
 // ---------- DOM ----------
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -94,9 +119,14 @@ export function itemCard(item, { priceText = null, size = '', extra = null, onCl
   return h(
     onClick ? 'button' : 'div',
     { class: `item-card ${size} ${cls}`, onclick: onClick, type: onClick ? 'button' : null },
-    h('div', { class: `item-art cat-${item.cat}` }, h('span', { class: 'item-emoji' }, item.emoji)),
+    h('div', { class: `item-art cat-${item.cat} ${item.img ? 'has-photo' : ''}` },
+      item.img
+        ? h('img', { src: item.img, alt: item.name, loading: 'lazy', onerror: (e) => { e.target.replaceWith(h('span', { class: 'item-emoji' }, item.emoji)); } })
+        : h('span', { class: 'item-emoji' }, item.emoji)),
     h('div', { class: `store-pill store-${item.store}` }, storeLabel(item.store)),
-    h('div', { class: 'item-name' }, item.name),
+    h('div', { class: 'item-text' },
+      item.brand ? h('div', { class: 'item-brand' }, item.brand) : null,
+      h('div', { class: 'item-name' }, item.name)),
     priceText != null ? h('div', { class: 'item-price' }, priceText) : null,
     extra
   );

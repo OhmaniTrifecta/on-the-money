@@ -15,8 +15,8 @@ The pricing game show in your pocket. Play classic pricing games with Kroger and
 - Showcase: accuracy up to 150, plus 50 for a Double Showcase (within 5% without going over)
 - Win streak bonuses: +5, +10, +15… up to 100
 
-## Games (12 so far)
-Plinko, Clock Game, Cliff Hangers, Grocery Game, Hi Lo, Punch a Bunch, Dice Game, Lucky Seven, Range Game, Squeeze Play, Most Expensive, Double Prices.
+## Games
+11 built so far. See GAME-LIST.md for the full pool of 48 and the duplicates that were removed.
 
 ## Tech
 Plain HTML, CSS and JavaScript modules, no build step. Deploy the repo root as a static site on Vercel.
