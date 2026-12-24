@@ -226,7 +226,23 @@ export const cliffHangers = {
     const svg = h('div', {
       class: 'cliff-wrap',
       html: `<svg viewBox="0 0 ${W} ${H}" class="cliff-svg">
+        <defs>
+          <linearGradient id="rock" x1="0" y1="0" x2="1" y2="0.35">
+            <stop offset="0" stop-color="#9d82ec"/><stop offset="0.35" stop-color="#6b4bc2"/>
+            <stop offset="0.7" stop-color="#4a2f96"/><stop offset="1" stop-color="#2a1866"/>
+          </linearGradient>
+          <linearGradient id="face" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#2a1866"/><stop offset="1" stop-color="#160b3e"/>
+          </linearGradient>
+          <pattern id="grain" width="7" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-33)">
+            <rect width="7" height="1" fill="rgba(255,255,255,0.05)"/>
+          </pattern>
+        </defs>
+        <polygon points="16,${H} 36,${H - 18} 266,${H - 168} 276,${H - 168} 276,${H}" fill="rgba(0,0,0,0.35)"/>
         <polygon points="10,${H} 30,${H - 22} 260,${H - 172} 270,${H - 172} 270,${H} " class="mountain"/>
+        <polygon points="10,${H} 30,${H - 22} 260,${H - 172} 270,${H - 172} 270,${H} " fill="url(#grain)"/>
+        <polygon points="262,${H - 172} 270,${H - 172} 270,${H} 262,${H}" fill="url(#face)"/>
+        <polyline points="10,${H} 30,${H - 22} 260,${H - 172} 270,${H - 172}" fill="none" stroke="#e8dcff" stroke-width="1.6" stroke-linejoin="round" opacity="0.8"/>
         <polyline points="30,${H - 22} 260,${H - 172}" class="trail"/>
         ${stepsSvg}
         <line x1="270" y1="${H - 172}" x2="270" y2="${H}" class="cliff-edge"/>

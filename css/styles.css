@@ -391,7 +391,7 @@ button.item-card:active { transform: scale(0.96); }
 /* cliff */
 .cliff-wrap { position: relative; max-width: 420px; margin: 0 auto; }
 .cliff-svg { width: 100%; display: block; }
-.cliff-svg .mountain { fill: #6b4bc2; stroke: #ffd23f; stroke-width: 2; }
+.cliff-svg .mountain { fill: url(#rock); }
 .cliff-svg .trail { stroke: #fff6c9; stroke-width: 3; stroke-dasharray: 2 7; stroke-linecap: round; }
 .cliff-svg .cliff-num { fill: #fff; font: 900 11px Nunito, sans-serif; }
 .cliff-svg .cliff-edge { stroke: #ff3864; stroke-width: 3; stroke-dasharray: 5 5; }
@@ -424,7 +424,21 @@ button.item-card:active { transform: scale(0.96); }
 .chip-bar { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 10px; font-weight: 900; }
 .chip-dot { width: 22px; height: 22px; border-radius: 50%; background: #e6e6f0; border: 3px solid var(--red); }
 .plinko-wrap { max-width: 380px; margin: 0 auto; }
-.plinko-canvas { width: 100%; height: auto; display: block; border-radius: 16px; border: 3px solid var(--gold); touch-action: none; cursor: pointer; box-shadow: 0 0 30px rgba(255,210,63,0.25); }
+.plinko-canvas { width: 100%; height: auto; display: block; border-radius: 4px; touch-action: none; cursor: pointer; }
+.plinko-wrap {
+  padding: 11px; border-radius: 18px; position: relative;
+  /* gold cabinet frame: banded metal, lit from the top-left */
+  background:
+    linear-gradient(135deg, #fff6c8 0%, #ffd23f 12%, #a87400 24%, #ffe78a 38%, #c48c00 52%, #6e4800 68%, #d9a520 82%, #4a3000 100%);
+  box-shadow:
+    inset 1.5px 1.5px 0 rgba(255,255,255,0.75), inset -1.5px -1.5px 0 rgba(0,0,0,0.5),
+    inset 0 0 0 4px rgba(0,0,0,0.06),
+    6px 10px 22px rgba(0,0,0,0.55), 2px 3px 4px rgba(0,0,0,0.5);
+}
+.plinko-wrap::after { /* inner lip where the frame meets the board */
+  content: ''; position: absolute; inset: 9px; border-radius: 6px; pointer-events: none;
+  box-shadow: inset 2px 2px 0 rgba(0,0,0,0.55), inset -1px -1px 0 rgba(255,240,200,0.35);
+}
 .plinko-total { text-align: center; font-family: var(--display); font-size: 22px; color: var(--gold); margin: 10px 0; }
 .punch-board { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; max-width: 420px; margin: 0 auto; padding: 10px; background: #0b0425; border: 3px solid var(--gold); border-radius: 14px; }
 .punch-hole { aspect-ratio: 1; border-radius: 6px; border: 0; cursor: pointer; background: radial-gradient(circle at 50% 40%, #fff6c9, #ffd23f 60%, #e09b00); box-shadow: inset 0 -2px 0 rgba(0,0,0,0.25); padding: 0; font-size: 7px; font-weight: 900; color: #1a0b3d; overflow: hidden; }
@@ -567,3 +581,258 @@ button.item-card:active { transform: scale(0.96); }
 .odds-row.big .odds-bar i { background: var(--gold); }
 .odds-count { color: var(--muted); }
 .odds-foot { margin-top: 6px; font-size: 13px; font-weight: 900; color: var(--teal); text-align: center; }
+
+/* =====================================================================
+   2.5D MATERIALS
+   One key light, above and slightly left. Every highlight sits on the
+   top-left edge, every dark edge and shadow falls down and to the right.
+   Visual only: sizes and positions of interactive things are unchanged.
+   ===================================================================== */
+:root {
+  --lit: inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.55);
+  --dark-edge: inset -1.5px -2px 0 rgba(0, 0, 0, 0.32);
+  --drop: 4px 7px 14px rgba(0, 0, 0, 0.42), 1.5px 2.5px 3px rgba(0, 0, 0, 0.45);
+  --drop-sm: 2px 4px 8px rgba(0, 0, 0, 0.38), 1px 1.5px 2px rgba(0, 0, 0, 0.45);
+  --drop-press: 1px 1.5px 3px rgba(0, 0, 0, 0.5);
+}
+
+/* Studio: the key light pools top-left, corners fall off */
+body {
+  background:
+    radial-gradient(ellipse 65% 45% at 18% -8%, rgba(255, 226, 150, 0.26), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 0% 100%, rgba(255, 56, 100, 0.14), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 100% 100%, rgba(45, 226, 230, 0.10), transparent 70%),
+    radial-gradient(ellipse 120% 90% at 40% 30%, transparent 55%, rgba(0, 0, 0, 0.45) 100%),
+    linear-gradient(180deg, var(--bg-2), var(--bg-1) 70%);
+  background-attachment: fixed;
+}
+body::before { background: repeating-conic-gradient(from 0deg at 22% -20%, rgba(255,255,255,0.022) 0deg 6deg, transparent 6deg 12deg); }
+
+/* ---------- Glossy plastic: buttons and keys ---------- */
+.btn, .price-choice, .kp-key, .digit-key, .qty-btn, .nudge {
+  position: relative; overflow: hidden;
+  box-shadow: var(--lit), var(--dark-edge), inset 0 -5px 8px rgba(0, 0, 0, 0.16), var(--drop);
+}
+.btn::after, .price-choice::after, .kp-key::after, .digit-key::after, .qty-btn::after, .nudge::after {
+  /* one small, crisp highlight toward the light */
+  content: ''; position: absolute; left: 9%; top: 9%; width: 26%; height: 22%; max-height: 14px; max-width: 70px;
+  border-radius: 50%; background: radial-gradient(ellipse at 40% 40%, rgba(255,255,255,0.85), rgba(255,255,255,0) 70%);
+  pointer-events: none;
+}
+.btn:active:not(:disabled), .price-choice:active, .kp-key:active, .digit-key:active, .qty-btn:active, .nudge:active {
+  transform: translate(1px, 2px);
+  box-shadow: var(--lit), var(--dark-edge), inset 0 -3px 6px rgba(0, 0, 0, 0.2), var(--drop-press);
+}
+.btn { background: linear-gradient(180deg, #ffffff, #eee8ff 55%, #cfc4f0); }
+.btn-gold, .price-choice, .kp-enter {
+  background: linear-gradient(180deg, #fff2a6 0%, #ffd23f 38%, #f5b400 72%, #c98a00 100%);
+}
+.btn-gold:active:not(:disabled) { box-shadow: var(--lit), var(--dark-edge), var(--drop-press); }
+.btn-red { background: linear-gradient(180deg, #ff9bb0 0%, #ff3864 42%, #d81a4a 78%, #9e0f35 100%); }
+.btn-teal { background: linear-gradient(180deg, #b6fbfc 0%, #2de2e6 45%, #14b5ba 80%, #0a7c80 100%); }
+.btn-pink { background: linear-gradient(180deg, #ffc6ec 0%, #ff6bcb 45%, #e03fa9 80%, #a8247c 100%); }
+.btn-ghost {
+  background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.05));
+  border: 0; backdrop-filter: blur(2px);
+  box-shadow: inset 1.5px 1.5px 0 rgba(255,255,255,0.3), inset -1.5px -2px 0 rgba(0,0,0,0.35), var(--drop-sm);
+}
+.btn-ghost::after { opacity: 0.4; }
+.kp-key, .digit-key, .qty-btn, .nudge { background: linear-gradient(180deg, #ffffff 0%, #f3efff 50%, #d6ccf3 100%); }
+.kp-del { background: linear-gradient(180deg, #f1ecff, #d9cff7 60%, #bdb0e6); }
+.price-choice.is-correct { background: linear-gradient(180deg, #c6ffd6, #4ade80 45%, #1fa653 85%, #137a3b); }
+.price-choice.is-wrong { background: linear-gradient(180deg, #ffb3c3, #ff3864 45%, #c4143f 85%, #8a0b2b); }
+.icon-btn {
+  background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.28), rgba(255,255,255,0.06) 60%);
+  border: 0; box-shadow: inset 1.2px 1.2px 0 rgba(255,255,255,0.35), inset -1.2px -1.5px 0 rgba(0,0,0,0.4), var(--drop-sm);
+}
+
+/* ---------- Painted cabinet panels ---------- */
+.panel, .tile, .game-tile, .intro-card, .result-card, .modal, .wheel-rules, .odds-board, .range-panel, .pass-card .btn-huge {
+  box-shadow: inset 1.5px 1.5px 0 rgba(255,255,255,0.16), inset -1.5px -2px 0 rgba(0,0,0,0.35), var(--drop);
+}
+.panel, .tile, .game-tile { border: 0; background: linear-gradient(160deg, rgba(255,255,255,0.11), rgba(255,255,255,0.04) 60%, rgba(0,0,0,0.06)); }
+.intro-card, .result-card.won { box-shadow: inset 1.5px 1.5px 0 rgba(255,255,255,0.25), inset -1.5px -2px 0 rgba(0,0,0,0.4), 0 0 0 6px rgba(255,210,63,0.1), var(--drop); }
+.slot { box-shadow: inset 2px 3px 6px rgba(0,0,0,0.45); }
+.slot.filled { box-shadow: inset 1.5px 1.5px 0 rgba(255,255,255,0.25), var(--drop-sm); }
+
+/* ---------- Cardstock item cards ---------- */
+.item-card {
+  border-color: transparent;
+  background:
+    repeating-linear-gradient(90deg, rgba(80,60,140,0.018) 0 1px, transparent 1px 3px),
+    linear-gradient(160deg, #ffffff, #f7f3ff 55%, #e9e2fb);
+  box-shadow: inset 1.5px 1.5px 0 #fff, inset -1.5px -2px 0 rgba(60,30,120,0.22), var(--drop);
+}
+.item-art { box-shadow: inset 3px 4px 7px rgba(0,0,0,0.30), inset -1px -1px 0 rgba(255,255,255,0.5); }
+.item-emoji { filter: drop-shadow(3px 5px 4px rgba(0,0,0,0.32)); }
+.item-card.is-correct { box-shadow: 0 0 0 4px rgba(74,222,128,0.55), 0 0 18px rgba(74,222,128,0.45), var(--drop); }
+.item-card.is-wrong { box-shadow: 0 0 0 4px rgba(255,56,100,0.55), var(--drop); }
+.item-card.is-hi { box-shadow: 0 0 0 3px var(--gold), 0 0 16px rgba(255,210,63,0.5), 6px 12px 18px rgba(0,0,0,0.45); }
+.store-pill { box-shadow: inset 1px 1px 0 rgba(255,255,255,0.5), inset -1px -1px 0 rgba(0,0,0,0.25), 1px 2px 3px rgba(0,0,0,0.3); }
+.store-kroger { background: linear-gradient(180deg, #4f7cff, #1d4ed8 60%, #1538a8); }
+.store-bestbuy { background: linear-gradient(180deg, #fff27a, #ffe000 60%, #d6bb00); }
+
+/* ---------- Gold metal price tags (banded, not one smooth fade) ---------- */
+.price-tag, .item-price {
+  background: linear-gradient(172deg, #fff7c4 0%, #ffd23f 18%, #c99500 34%, #ffe680 50%, #d9a300 66%, #8a6200 100%);
+  box-shadow: inset 1px 1px 0 rgba(255,255,255,0.8), inset -1px -1.5px 0 rgba(0,0,0,0.35), var(--drop-sm);
+  color: #3a1a00; text-shadow: 1px 1px 0 rgba(255,255,255,0.35);
+}
+.item-price { display: inline-block; padding: 2px 10px; border-radius: 8px; color: #6b0d27; }
+.price-tag.hidden-tag { background: linear-gradient(170deg, #4a2a9a, #2b0f6b 55%, #170848); color: var(--gold); text-shadow: 1px 1.5px 0 rgba(0,0,0,0.5); }
+
+/* ---------- Flip-clock digit tiles ---------- */
+.digit-tile, .digit-slot {
+  position: relative; border: 0;
+  background: linear-gradient(180deg, #3a2a78 0%, #24145a 48%, #0d0526 52%, #1b0d45 100%);
+  box-shadow: 0 0 0 3px #b98d22, inset 1.5px 1.5px 0 rgba(255,255,255,0.22), inset -1px -2px 0 rgba(0,0,0,0.5), var(--drop-sm);
+  text-shadow: 1.5px 2px 0 rgba(0,0,0,0.6);
+}
+.digit-tile::before, .digit-slot::before { /* hinge seam */
+  content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1.5px; background: rgba(0,0,0,0.65);
+  box-shadow: 0 1px 0 rgba(255,255,255,0.08);
+}
+.digit-slot.active { box-shadow: 0 0 0 3px var(--teal), 0 0 16px rgba(45,226,230,0.55), inset 1.5px 1.5px 0 rgba(255,255,255,0.22), var(--drop-sm); }
+.digit-tile:not(.locked):hover { background: linear-gradient(180deg, #4a3a92 0%, #2e1a6e 48%, #140838 52%, #241256 100%); }
+
+/* ---------- Displays under glass (keypad, register, readouts) ---------- */
+.kp-display, .register, .wheel-total, .showcase-compare > div, .range-readout, .hint-box {
+  position: relative;
+}
+.kp-display, .register {
+  border: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.10), rgba(255,255,255,0) 38%), #070219;
+  box-shadow: 0 0 0 3px #b98d22, 0 0 0 4.5px #4a3200, inset 3px 4px 8px rgba(0,0,0,0.8), var(--drop-sm);
+}
+.register { box-shadow: 0 0 0 3px var(--teal-dark), 0 0 0 4.5px #063a3c, inset 3px 4px 8px rgba(0,0,0,0.8), var(--drop-sm); }
+.register.good { box-shadow: 0 0 0 3px #15803d, inset 3px 4px 8px rgba(0,0,0,0.8), 0 0 18px rgba(74,222,128,0.4); }
+.register.bad { box-shadow: 0 0 0 3px var(--red-dark), inset 3px 4px 8px rgba(0,0,0,0.8); }
+.kp-display { text-shadow: 0 0 10px rgba(255,210,63,0.45); }
+.showcase-compare > div, .wheel-total, .breakdown, .gh-score {
+  background: linear-gradient(135deg, rgba(255,255,255,0.07), rgba(255,255,255,0) 40%), rgba(5,1,20,0.55);
+  box-shadow: inset 2px 3px 6px rgba(0,0,0,0.55), inset -1px -1px 0 rgba(255,255,255,0.08);
+}
+
+/* ---------- Clock: chrome bezel, glass dome ---------- */
+.clock-face {
+  position: relative; border: 5px solid transparent;
+  background:
+    radial-gradient(circle at 38% 32%, #1f1656, #06021a 72%) padding-box,
+    conic-gradient(from 210deg, #ffffff, #8a8aa0, #f4f4ff, #50506a, #e0e0f0, #6a6a84, #ffffff) border-box;
+  box-shadow: var(--drop), 0 0 22px rgba(45,226,230,0.3);
+  text-shadow: 0 0 10px rgba(45,226,230,0.8);
+}
+.clock-face::after {
+  content: ''; position: absolute; inset: 4px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(ellipse 55% 35% at 35% 22%, rgba(255,255,255,0.35), rgba(255,255,255,0) 70%);
+}
+.clock-face.urgent { border-color: transparent; text-shadow: 0 0 12px rgba(255,56,100,0.9); }
+
+/* ---------- The die: glossy white cube, recessed pips ---------- */
+.die {
+  font-size: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+  padding: 13px; gap: 4px; border-radius: 20px;
+  background: radial-gradient(circle at 30% 25%, #ffffff 0%, #f6f2ff 45%, #d9d0f2 100%);
+  box-shadow: inset 2px 2px 0 #fff, inset -3px -4px 6px rgba(70,40,140,0.28), var(--drop);
+}
+.pip {
+  border-radius: 50%; align-self: center; justify-self: center; width: 76%; aspect-ratio: 1;
+  /* a dimple: shadow under the near (top-left) edge, lit far wall */
+  background: radial-gradient(circle at 62% 66%, #5a4596 0%, #24124f 45%, #0d0526 75%);
+  box-shadow: inset 2px 2px 2px rgba(0,0,0,0.6), 0.8px 1px 0 rgba(255,255,255,0.9);
+}
+.pip-gap { visibility: hidden; }
+
+/* ---------- Big Wheel: a real drum behind glass ---------- */
+.wheel-viewport {
+  border: 6px solid transparent;
+  background:
+    linear-gradient(#0b0425, #0b0425) padding-box,
+    conic-gradient(from 200deg, #fff6c8, #b98d22, #ffe78a, #6e4800, #ffd23f, #4a3000, #fff6c8) border-box;
+  box-shadow: var(--drop), 0 0 26px rgba(255,210,63,0.25);
+}
+.wheel-seg { position: relative; text-shadow: -1px -1px 0 rgba(255,255,255,0.35), 1.5px 2px 1px rgba(0,0,0,0.45); border-bottom: 0; }
+.wheel-seg::before { /* chrome pegs between segments */
+  content: ''; position: absolute; left: 0; right: 0; top: -5px; height: 10px; z-index: 1;
+  background:
+    radial-gradient(circle at 12px 5px, #fff 0 1.3px, #d8d8e8 2px, #6a6a84 4px, rgba(0,0,0,0.5) 4.6px, transparent 5.2px),
+    radial-gradient(circle at calc(100% - 12px) 5px, #fff 0 1.3px, #d8d8e8 2px, #6a6a84 4px, rgba(0,0,0,0.5) 4.6px, transparent 5.2px),
+    linear-gradient(180deg, transparent 4px, rgba(0,0,0,0.45) 4px, rgba(0,0,0,0.45) 5.5px, rgba(255,255,255,0.18) 5.5px, rgba(255,255,255,0.18) 6.5px, transparent 6.5px);
+}
+.seg-a { background: linear-gradient(90deg, #ff7a96 0%, #ff3864 22%, #d01849 62%, #8c0c30 100%); }
+.seg-b { background: linear-gradient(90deg, #7fa2ff 0%, #4f7cff 22%, #1d4ed8 62%, #102f8a 100%); }
+.seg-green { background: linear-gradient(90deg, #a8f5c2 0%, #4ade80 22%, #1fa653 62%, #0f6b33 100%); }
+.seg-dollar { background: linear-gradient(90deg, #fff3b0 0%, #ffd23f 22%, #d99a00 62%, #8a5c00 100%); }
+.wheel-shade { /* curvature: drum falls into shadow top and bottom, bright band toward the light */
+  z-index: 2;
+  background:
+    linear-gradient(180deg, rgba(6,2,20,0.92) 0%, rgba(6,2,20,0.35) 22%, rgba(255,255,255,0.10) 36%, rgba(255,255,255,0) 44%, rgba(0,0,0,0) 62%, rgba(6,2,20,0.4) 80%, rgba(6,2,20,0.95) 100%);
+}
+.wheel-viewport::before { /* glass */
+  content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: linear-gradient(125deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.03) 30%, rgba(255,255,255,0) 31%, rgba(255,255,255,0) 52%, rgba(255,255,255,0.06) 53%, rgba(255,255,255,0) 60%);
+}
+.wheel-viewport::after { z-index: 3; border-color: rgba(255,255,255,0.85); box-shadow: 0 0 12px rgba(255,255,255,0.35); }
+.wheel-pointer {
+  z-index: 4; color: #ffd23f; text-shadow: -1px -1px 0 #fff6c8, 2px 3px 3px rgba(0,0,0,0.7);
+}
+
+/* ---------- Punch board: brass frame, foil-covered recessed holes ---------- */
+.punch-board {
+  border: 0;
+  background: radial-gradient(ellipse at 25% 15%, #2a1a66, #0b0425 70%);
+  box-shadow: 0 0 0 4px #b98d22, 0 0 0 6px #4a3200, inset 3px 4px 10px rgba(0,0,0,0.7), var(--drop);
+}
+.punch-hole {
+  background: radial-gradient(circle at 34% 30%, #fffbe0 0%, #ffe27a 18%, #e9b40e 45%, #b07a00 80%, #7a5200 100%);
+  box-shadow:
+    inset 1.5px 1.5px 2px rgba(0,0,0,0.5),        /* shadow under the near edge */
+    inset -1px -1px 1px rgba(255,244,200,0.6),    /* lit inner wall */
+    0 0 0 1.5px #160a38,                          /* the rim's dark lip */
+    1px 1px 0 1.5px rgba(255,255,255,0.12);       /* bevel catching the light */
+}
+.punch-hole.punched {
+  background: linear-gradient(160deg, #ffffff, #efe9ff);
+  box-shadow: inset 2px 2.5px 3px rgba(0,0,0,0.45), 0 0 0 1.5px #160a38, 0 0 0 3px rgba(255,210,63,0.55);
+}
+.punch-hole.discarded { background: linear-gradient(160deg, #cfc6e6, #a99fc4); }
+
+/* ---------- Range scale: brass thermometer, acrylic window ---------- */
+.range-scale {
+  border: 0;
+  background: linear-gradient(90deg, rgba(255,255,255,0.05), rgba(255,255,255,0) 30%), #0b0425;
+  box-shadow: 0 0 0 3px #b98d22, 0 0 0 5px #4a3200, inset 3px 4px 10px rgba(0,0,0,0.75), var(--drop);
+}
+.range-track {
+  background:
+    linear-gradient(90deg, rgba(255,255,255,0.10), rgba(255,255,255,0) 35%, rgba(0,0,0,0.25)),
+    repeating-linear-gradient(0deg, rgba(255,255,255,0.09) 0 1px, transparent 1px 20%);
+  box-shadow: inset 2px 3px 6px rgba(0,0,0,0.6);
+}
+.range-window {
+  background: linear-gradient(90deg, rgba(140,250,252,0.55), rgba(45,226,230,0.32) 45%, rgba(10,140,150,0.4));
+  box-shadow: inset 1px 1px 0 rgba(255,255,255,0.7), 0 0 14px rgba(45,226,230,0.6), 2px 3px 6px rgba(0,0,0,0.5);
+}
+
+/* ---------- Chips, bills, odds bars ---------- */
+.chip-dot {
+  border: 0;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0 30%, #ece9f4 46%, #ff3864 48%, #c8103f 80%, #7a0a28 100%);
+  box-shadow: 1.5px 2.5px 3px rgba(0,0,0,0.5);
+}
+.bill {
+  background:
+    repeating-linear-gradient(90deg, rgba(20,83,45,0.06) 0 1px, transparent 1px 3px),
+    linear-gradient(160deg, #c8f7c3, #6fdc8c 55%, #3cb867);
+  box-shadow: inset 1px 1px 0 rgba(255,255,255,0.6), 1.5px 2.5px 3px rgba(0,0,0,0.4);
+}
+.odds-bar { box-shadow: inset 1px 1.5px 2px rgba(0,0,0,0.6); }
+.odds-bar i { box-shadow: inset 0 1px 0 rgba(255,255,255,0.5); }
+
+/* ---------- Climber casts a shadow away from the light ---------- */
+.climber { filter: drop-shadow(3px 4px 2px rgba(0,0,0,0.45)); }
+.result-badge, .grade { box-shadow: inset 1.5px 1.5px 0 rgba(255,255,255,0.45), inset -1.5px -2px 0 rgba(0,0,0,0.3), var(--drop-sm); }
+.player-num, .flow-chip { box-shadow: inset 1px 1px 0 rgba(255,255,255,0.4), inset -1px -1.5px 0 rgba(0,0,0,0.3), var(--drop-sm); }
+.player-input { box-shadow: inset 2px 3px 6px rgba(0,0,0,0.5); border-color: transparent; }
+.toggle { box-shadow: inset 2px 2.5px 4px rgba(0,0,0,0.5); }
+.toggle span { background: radial-gradient(circle at 35% 30%, #fff, #e7e1f5 70%, #c8bfe4); box-shadow: 1.5px 2.5px 3px rgba(0,0,0,0.45); }

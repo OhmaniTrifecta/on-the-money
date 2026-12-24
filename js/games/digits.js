@@ -106,7 +106,13 @@ export const luckySeven = {
   },
 };
 
-const DIE_FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+// Pip layout for each face on a 3x3 grid (visual only)
+const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+function showFace(el, v) {
+  el.innerHTML = '';
+  el.setAttribute('aria-label', `Die showing ${v}`);
+  for (let i = 0; i < 9; i++) el.append(h('span', { class: PIPS[v].includes(i) ? 'pip' : 'pip-gap' }));
+}
 
 export const diceGame = {
   id: 'dice-game',
@@ -135,7 +141,8 @@ export const diceGame = {
     let failed = false;
 
     const slotsWrap = h('div');
-    const die = h('div', { class: 'die' }, '🎲');
+    const die = h('div', { class: 'die', role: 'img' });
+    showFace(die, 5);
     const status = h('p', { class: 'prompt' }, 'Roll for the next digit');
     const actions = h('div', { class: 'choice-row' });
     const renderSlots = () => {
@@ -165,7 +172,7 @@ export const diceGame = {
       let v = 1;
       for (let i = 0; i < 10; i++) {
         v = ctx.rng.int(1, 6);
-        die.textContent = DIE_FACES[v - 1];
+        showFace(die, v);
         sfx.clack();
         await sleep(70 + i * 12);
       }

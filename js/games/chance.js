@@ -2,6 +2,7 @@
 import { h, money, dollars, itemCard, clamp, sleep, fakePrice } from '../lib.js';
 import { sfx } from '../audio.js';
 import { bigButton, confetti } from '../ui.js';
+import { buildBoardLayer, buildGlassLayer, drawChip as paintChip, drawSlotGlow } from '../render/plinkoArt.js';
 
 // ---------- Plinko ----------
 const SLOTS = [100, 500, 1000, 0, 10000, 0, 1000, 500, 100];
@@ -92,9 +93,22 @@ export const plinko = {
 
     function dropPhase() {
       area.innerHTML = '';
-      const canvas = h('canvas', { class: 'plinko-canvas', width: W * 2, height: H * 2 });
+      // Render at full screen resolution; drop it (not effects) if a phone struggles.
+      let k = Math.min(3, Math.max(1.5, (window.devicePixelRatio || 1) * 1.05));
+      const canvas = h('canvas', { class: 'plinko-canvas', width: W * k, height: H * k });
       const g = canvas.getContext('2d');
-      g.scale(2, 2);
+      const geo = { W, H, COLS, COL_W, SLOT_TOP, FLOOR, PEG_R, PEGS, SLOTS, dollars };
+      let boardLayer = buildBoardLayer(geo, k);
+      let glassLayer = buildGlassLayer(W, H, k);
+      const setRes = (nk) => {
+        k = nk;
+        canvas.width = W * k; canvas.height = H * k;
+        boardLayer = buildBoardLayer(geo, k);
+        glassLayer = buildGlassLayer(W, H, k);
+      };
+      let chipAngle = 0;     // rendering only: how far the chip has rolled
+      let landGlow = null;   // { slot, t0 } for a slot that just paid
+      let slowFrames = 0;
       let aimX = W / 2;
       let chip = null; // { x, y, vx, vy }
       let dropping = false;
@@ -104,46 +118,22 @@ export const plinko = {
       ctx.cleanup(() => cancelAnimationFrame(raf));
 
       function draw() {
-        g.clearRect(0, 0, W, H);
-        const grad = g.createLinearGradient(0, 0, 0, H);
-        grad.addColorStop(0, '#1c1048');
-        grad.addColorStop(1, '#2a1660');
-        g.fillStyle = grad;
-        g.beginPath(); g.roundRect(0, 0, W, H, 16); g.fill();
-        // slots
-        SLOTS.forEach((v, i) => {
-          g.fillStyle = v === 10000 ? '#ffd23f' : v === 0 ? '#3b2a6e' : i % 2 ? '#ff3864' : '#2de2e6';
-          g.beginPath(); g.roundRect(i * COL_W + 3, SLOT_TOP + 6, COL_W - 6, FLOOR - SLOT_TOP - 4, 6); g.fill();
-          g.save();
-          g.translate(i * COL_W + COL_W / 2, SLOT_TOP + (FLOOR - SLOT_TOP) / 2 + 4);
-          g.rotate(-Math.PI / 2);
-          g.fillStyle = v === 0 ? '#bfb3ff' : '#1a0b3d';
-          g.font = '800 13px Nunito, sans-serif';
-          g.textAlign = 'center'; g.textBaseline = 'middle';
-          g.fillText(v === 0 ? '$0' : dollars(v), 0, 0);
-          g.restore();
-        });
-        // dividers
-        g.fillStyle = '#ffe9a8';
-        for (let i = 1; i < COLS; i++) g.fillRect(i * COL_W - 1.5, SLOT_TOP, 3, FLOOR - SLOT_TOP);
-        // pegs
-        for (const p of PEGS) { g.beginPath(); g.arc(p.x, p.y, PEG_R, 0, Math.PI * 2); g.fill(); }
-        // aim guide + chip
-        if (!dropping && chips > 0) {
-          g.strokeStyle = 'rgba(255,255,255,0.25)'; g.setLineDash([4, 6]);
-          g.beginPath(); g.moveTo(aimX, 34); g.lineTo(aimX, TOP_Y - 8); g.stroke(); g.setLineDash([]);
-          drawChip(aimX, 22);
+        g.setTransform(k, 0, 0, k, 0, 0);
+        g.drawImage(boardLayer, 0, 0, W, H);
+        // the jackpot slot always glows a little; a slot that just paid flares
+        const jackpot = SLOTS.indexOf(10000);
+        drawSlotGlow(g, geo, jackpot, 0.55 + 0.15 * Math.sin(performance.now() / 400));
+        if (landGlow) {
+          const t = (performance.now() - landGlow.t0) / 900;
+          if (t < 1) drawSlotGlow(g, geo, landGlow.slot, (1 - t) * (SLOTS[landGlow.slot] ? 1.4 : 0.5));
         }
-        if (chip) drawChip(chip.x, chip.y);
-      }
-      function drawChip(x, y) {
-        g.save();
-        g.fillStyle = '#e6e6f0';
-        g.beginPath(); g.arc(x, y, CHIP_R, 0, Math.PI * 2); g.fill();
-        g.strokeStyle = '#ff3864'; g.lineWidth = 3; g.stroke();
-        g.fillStyle = '#ff3864'; g.font = '900 11px Nunito, sans-serif';
-        g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('$', x, y + 1);
-        g.restore();
+        if (!dropping && chips > 0) {
+          g.strokeStyle = 'rgba(255,255,255,0.22)'; g.setLineDash([4, 6]); g.lineWidth = 1;
+          g.beginPath(); g.moveTo(aimX, 34); g.lineTo(aimX, TOP_Y - 8); g.stroke(); g.setLineDash([]);
+          paintChip(g, aimX, 22, CHIP_R, 0, { ghost: true });
+        }
+        if (chip) paintChip(g, chip.x, chip.y, CHIP_R, chipAngle);
+        g.drawImage(glassLayer, 0, 0, W, H);
       }
       const setAim = (e) => {
         if (dropping) return;
@@ -151,6 +141,10 @@ export const plinko = {
         aimX = Math.max(CHIP_R + 2, Math.min(W - CHIP_R - 2, ((e.clientX - r.left) / r.width) * W));
         draw();
       };
+      let idle = 0;
+      const idleLoop = () => { if (!dropping) draw(); idle = requestAnimationFrame(idleLoop); };
+      idle = requestAnimationFrame(idleLoop);
+      ctx.cleanup(() => cancelAnimationFrame(idle));
       canvas.addEventListener('pointerdown', setAim);
       canvas.addEventListener('pointermove', (e) => { if (e.buttons) setAim(e); });
 
@@ -229,11 +223,15 @@ export const plinko = {
         let settledFor = 0;
         let simTime = 0;
         const loop = (now) => {
+          const realMs = now - last;
+          if (realMs > 26) slowFrames++;
+          if (slowFrames > 20 && k > 1.25) { slowFrames = 0; setRes(Math.max(1.25, k - 0.5)); }
           const frame = Math.min(0.033, (now - last) / 1000) * TIME_SCALE;
           last = now;
           const n = Math.ceil(frame / 0.003);
           for (let i = 0; i < n; i++) step(frame / n, now);
           simTime += frame;
+          chipAngle += (chip.vx * frame) / CHIP_R; // print turns as it rolls
           draw();
           const onFloor = chip.y >= FLOOR - CHIP_R - 0.5;
           settledFor = onFloor && Math.abs(chip.vx) < 25 ? settledFor + frame : 0;
@@ -246,6 +244,7 @@ export const plinko = {
       async function land() {
         const slot = Math.max(0, Math.min(COLS - 1, Math.floor(chip.x / COL_W)));
         const val = SLOTS[slot];
+        landGlow = { slot, t0: performance.now() };
         winnings += val;
         total.textContent = `Winnings: ${dollars(winnings)}`;
         if (val === 10000) { sfx.win(); confetti(60); } else if (val > 0) sfx.ding(); else sfx.bad();
